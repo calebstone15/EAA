@@ -143,7 +143,12 @@ function showColumnSelectionModal() {
 
     // Clear and populate
     [timeSelect, chamberSelect, fuelSelect, oxidizerSelect].forEach(select => {
-        select.innerHTML = '<option value="">-- Select --</option>';
+        select.innerHTML = ''; // Clear existing options
+        const defaultOption = document.createElement('option');
+        defaultOption.value = "";
+        defaultOption.textContent = "-- Select --";
+        select.appendChild(defaultOption);
+
         ctx.columns.forEach(col => {
             const option = document.createElement('option');
             option.value = col;
@@ -163,11 +168,18 @@ function showColumnSelectionModal() {
     ctx.columns.forEach(col => {
         const div = document.createElement('div');
         div.className = 'checkbox-wrapper';
-        div.innerHTML = `
-      <input type="checkbox" class="checkbox-input thrust-checkbox" value="${col}" 
-             ${ctx.thrustCols.includes(col) ? 'checked' : ''}>
-      <label>${col}</label>
-    `;
+
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'checkbox-input thrust-checkbox';
+        input.value = col;
+        if (ctx.thrustCols.includes(col)) input.checked = true;
+
+        const label = document.createElement('label');
+        label.textContent = col;
+
+        div.appendChild(input);
+        div.appendChild(label);
         thrustContainer.appendChild(div);
     });
 
@@ -288,10 +300,17 @@ function displayMetrics() {
     for (const [key, value] of Object.entries(ctx.metrics)) {
         const card = document.createElement('div');
         card.className = 'metric-card';
-        card.innerHTML = `
-      <div class="metric-label">${key}</div>
-      <div class="metric-value">${value}</div>
-    `;
+
+        const labelDiv = document.createElement('div');
+        labelDiv.className = 'metric-label';
+        labelDiv.textContent = key;
+
+        const valueDiv = document.createElement('div');
+        valueDiv.className = 'metric-value';
+        valueDiv.textContent = value;
+
+        card.appendChild(labelDiv);
+        card.appendChild(valueDiv);
         container.appendChild(card);
     }
 }
@@ -454,7 +473,7 @@ async function createPlot(title, xData, yData, xLabel, yLabel, color, config = {
     document.getElementById('smoothingValue').textContent = '1';
 
     // Reset avg display
-    document.getElementById('avgDisplay').innerHTML = '<span style="color: var(--text-muted);">Click two points on the chart to calculate average</span>';
+    document.getElementById('avgDisplay').textContent = 'Click two points on the chart to calculate average';
 
     // Open modal
     ModalManager.open('plotModal');
@@ -620,10 +639,9 @@ function handleChartClick(event, elements) {
         const unitMatch = currentPlotData.yLabel.match(/\(([^)]+)\)/);
         const unit = unitMatch ? unitMatch[1] : '';
 
-        document.getElementById('avgDisplay').innerHTML = `
-      <span class="chart-avg-value">Average: ${avg.toFixed(3)} ${unit}</span>
-      <span style="margin-left: 20px; color: var(--text-muted);">Range: ${selectedPoints[0].x.toFixed(2)}s - ${selectedPoints[1].x.toFixed(2)}s</span>
-    `;
+        const avgDisplay = document.getElementById('avgDisplay');
+        avgDisplay.textContent = `Average: ${avg.toFixed(3)} ${unit} | Range: ${selectedPoints[0].x.toFixed(2)}s - ${selectedPoints[1].x.toFixed(2)}s`;
+        avgDisplay.style.color = "var(--text-color)";
 
         // Add horizontal average line between the two selection points
         const minX = Math.min(selectedPoints[0].x, selectedPoints[1].x);
@@ -1022,10 +1040,18 @@ function openCustomPlot() {
         const div = document.createElement('div');
         div.className = 'checkbox-wrapper';
         const unit = Utils.extractUnit(col) || 'unknown';
-        div.innerHTML = `
-      <input type="checkbox" class="checkbox-input custom-col-checkbox" value="${col}" data-unit="${unit}">
-      <label>${col}</label>
-    `;
+
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'checkbox-input custom-col-checkbox';
+        input.value = col;
+        input.dataset.unit = unit;
+
+        const label = document.createElement('label');
+        label.textContent = col;
+
+        div.appendChild(input);
+        div.appendChild(label);
         container.appendChild(div);
     });
 
@@ -1040,10 +1066,20 @@ function openCustomPlot() {
         if (col.condition) {
             const div = document.createElement('div');
             div.className = 'checkbox-wrapper';
-            div.innerHTML = `
-        <input type="checkbox" class="checkbox-input custom-col-checkbox" value="${col.name}" data-generated="true" data-unit="${col.unit}">
-        <label style="color: var(--accent-primary);">${col.name} (Generated)</label>
-      `;
+
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.className = 'checkbox-input custom-col-checkbox';
+            input.value = col.name;
+            input.dataset.generated = 'true';
+            input.dataset.unit = col.unit;
+
+            const label = document.createElement('label');
+            label.style.color = "var(--accent-primary)";
+            label.textContent = `${col.name} (Generated)`;
+
+            div.appendChild(input);
+            div.appendChild(label);
             container.appendChild(div);
         }
     });
@@ -1086,7 +1122,9 @@ function updateConstantLinesList() {
 
     container.innerHTML = '';
     if (customPlotConstantLines.length === 0) {
-        container.innerHTML = '<span style="color: var(--text-muted); font-size: 0.85rem;">No constant lines added</span>';
+        container.textContent = 'No constant lines added';
+        container.style.color = 'var(--text-muted)';
+        container.style.fontSize = '0.85rem';
         return;
     }
 
@@ -1094,10 +1132,18 @@ function updateConstantLinesList() {
         const div = document.createElement('div');
         div.className = 'constant-line-item';
         const unitStr = line.unit ? ` (${line.unit})` : '';
-        div.innerHTML = `
-      <span>${line.label}: ${line.value}${unitStr}</span>
-      <button type="button" class="btn btn-small btn-secondary" onclick="removeConstantLine(${i})">✕</button>
-    `;
+
+        const span = document.createElement('span');
+        span.textContent = `${line.label}: ${line.value}${unitStr}`;
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-small btn-secondary';
+        button.textContent = '✕';
+        button.onclick = () => removeConstantLine(i);
+
+        div.appendChild(span);
+        div.appendChild(button);
         container.appendChild(div);
     });
 }
@@ -1244,7 +1290,8 @@ function generateCustomPlot() {
     document.getElementById('plotModalTitle').textContent = title;
     document.getElementById('smoothingSlider').value = 1;
     document.getElementById('smoothingValue').textContent = '1';
-    document.getElementById('avgDisplay').innerHTML = '<span style="color: var(--text-muted);">Multi-series plot - smoothing applies to all series</span>';
+    document.getElementById('avgDisplay').textContent = 'Multi-series plot - smoothing applies to all series';
+    document.getElementById('avgDisplay').style.color = "var(--text-muted)";
 
     ModalManager.open('plotModal');
 
@@ -1341,8 +1388,17 @@ function openVenturiModal(type) {
     const p1Select = document.getElementById('venturiP1Select');
     const p2Select = document.getElementById('venturiP2Select');
 
-    p1Select.innerHTML = '<option value="">-- Select P1 --</option>';
-    p2Select.innerHTML = '<option value="">-- Select P2 --</option>';
+    p1Select.innerHTML = '';
+    const def1 = document.createElement('option');
+    def1.value = "";
+    def1.textContent = "-- Select P1 --";
+    p1Select.appendChild(def1);
+
+    p2Select.innerHTML = '';
+    const def2 = document.createElement('option');
+    def2.value = "";
+    def2.textContent = "-- Select P2 --";
+    p2Select.appendChild(def2);
 
     ctx.columns.forEach(col => {
         const option1 = document.createElement('option');

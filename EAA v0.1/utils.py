@@ -8,46 +8,58 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 
 def infer_columns(app):
     """Infer basic columns in the loaded CSV, prompt if missing."""
-    ctx = app.ctx  # Get the application context
-    df = ctx.df  # Get the dataframe from the context
-    columns = list(df.columns)  # Get the list of column names
-    lower_cols = [c.lower().strip() for c in columns]  # Convert column names to lowercase and strip whitespace
-    col_map = dict(zip(lower_cols, columns))  # Map lowercase column names to original names
+    ctx = app.ctx
+    columns = list(ctx.df.columns)
 
-    # Initialize context variables for column names
+    # Initialize context variables
     ctx.time_col = None
     ctx.thrust_cols = []
     ctx.chamber_col = None
     ctx.fuel_col = None
     ctx.oxidizer_col = None
 
-    # Infer the time column
+    # Map lowercase to original column names for easier searching
+    lower_cols = [c.lower().strip() for c in columns]
+    col_map = dict(zip(lower_cols, columns))
+
+    # Helper functions for inference
+    _infer_time_col(ctx, col_map)
+    _infer_thrust_cols(ctx, columns)
+    _infer_chamber_col(ctx, columns)
+    _infer_weight_cols(ctx, columns)
+
+    # If required columns are missing, prompt the user for manual selection
+    if ctx.time_col is None or not ctx.thrust_cols:
+        manual_column_selection(app, columns)
+
+def _infer_time_col(ctx, col_map):
+    """Infer the time column."""
     for key in ["time", "t"]:
         if key in col_map:
             ctx.time_col = col_map[key]
             break
 
-    # Infer thrust columns
+def _infer_thrust_cols(ctx, columns):
+    """Infer thrust columns."""
     for col in columns:
         if "thrust" in col.lower():
             ctx.thrust_cols.append(col)
 
-    # Infer chamber pressure column
+def _infer_chamber_col(ctx, columns):
+    """Infer chamber pressure column."""
     for col in columns:
         if "chamber" in col.lower() and "press" in col.lower():
             ctx.chamber_col = col
             break
 
-    # Infer optional tank weight columns
+def _infer_weight_cols(ctx, columns):
+    """Infer fuel and oxidizer weight columns."""
     for col in columns:
-        if "fuel" in col.lower() and "weight" in col.lower():
+        lower_col = col.lower()
+        if "fuel" in lower_col and "weight" in lower_col:
             ctx.fuel_col = col
-        if ("ox" in col.lower() or "oxidizer" in col.lower()) and "weight" in col.lower():
+        if ("ox" in lower_col or "oxidizer" in lower_col) and "weight" in lower_col:
             ctx.oxidizer_col = col
-
-    # If required columns are missing, prompt the user for manual selection
-    if ctx.time_col is None or not ctx.thrust_cols:
-        manual_column_selection(app, columns)
 
 def manual_column_selection(app, columns):
     """Prompt the user to manually select columns with a scrollable interface."""
