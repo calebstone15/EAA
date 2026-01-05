@@ -198,18 +198,65 @@ def _prepare_data(app):
         ),
     }
 
-    # Debugging
-    for key, series in generated.items():
-        if series is not None:
-            print(f"Generated series '{key}': {series.describe()}")
-        else:
-            print(f"Generated series '{key}' is None.")
-
-    print(f"Mask length: {len(mask)}, DataFrame length: {len(ctx.df)}")
-    print(f"Mask true count: {mask.sum()}")
-
     return mask, ds, time, generated
 
+
+def _setup_plot_axes(plot_win, plot_title):
+    """Initializes the figure and axes."""
+    fig, ax0 = plt.subplots(figsize=(12, 6), dpi=100)
+    canvas = FigureCanvasTkAgg(fig, master=plot_win)
+    canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+    NavigationToolbar2Tk(canvas, plot_win).update()
+
+    ax0.set_xlabel("Time (s)")
+    ax0.set_title(plot_title)
+    return fig, ax0, canvas
+
+def _draw_constant_lines(ax, unit, constant_lines, time):
+    """Draws constant horizontal lines on the axes."""
+    for title, value, color in constant_lines.get(unit, []):
+        ax.axhline(value, linestyle="--", color=color, linewidth=1, alpha=0.8)
+        # Determine x-coordinate for text label (start of time series)
+        x_pos = time.iloc[0] if len(time) else 0
+        ax.text(
+            x_pos,
+            value,
+            f"{title} ({value})",
+            va="bottom",
+            ha="left",
+            fontsize=9,
+            color=color,
+            backgroundcolor="white",
+            alpha=0.7,
+        )
+
+def _plot_series_on_axis(ax, col, unit_cols, ctx, generated, mask, ds, time, disp_opts, color_for):
+    """Plots a single series on the given axis. Returns True if plotted."""
+    raw_series = (
+        ctx.df[col] if col in ctx.df.columns else generated.get(col)
+    )
+    if raw_series is None:
+        return False
+
+    # Align mask with raw_series length
+    aligned_mask = mask[:len(raw_series)]
+
+    raw_series = raw_series[aligned_mask].iloc[::ds]
+
+    if raw_series.empty:
+        return False
+
+    opt = disp_opts[col]
+    c = color_for[col]
+
+    if opt in ("Raw", "Both"):
+        ax.plot(time, raw_series, label=f"{col} (Raw)", color=c,
+                alpha=0.35 if opt == "Both" else 1)
+    if opt in ("Smoothed", "Both"):
+        sm = raw_series.rolling(window=10, center=True).mean()
+        ax.plot(time, sm, label=f"{col} (Smoothed)", color=c, linewidth=2)
+
+    return True
 
 def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
                disp_opts, mask, ds, time, generated, ctx):
@@ -217,10 +264,7 @@ def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
     Handles the plotting logic: creating figure, axes, and plotting series.
     Returns True if anything was plotted, False otherwise.
     """
-    fig, ax0 = plt.subplots(figsize=(12, 6), dpi=100)
-    canvas = FigureCanvasTkAgg(fig, master=plot_win)
-    canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
-    NavigationToolbar2Tk(canvas, plot_win).update()
+    fig, ax0, canvas = _setup_plot_axes(plot_win, plot_title)
 
     palette = list(plt.cm.tab10.colors)
     color_for = {c: palette[i % len(palette)] for i, c in enumerate(cols)}
@@ -232,59 +276,15 @@ def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
             ax.spines["right"].set_position(("axes", 1 + 0.1 * (idx - 1)))
         ax.set_ylabel(unit or "Value")
 
-        # Draw constant lines
-        for title, value, color in constant_lines.get(unit, []):
-            ax.axhline(value, linestyle="--", color=color, linewidth=1, alpha=0.8)
-            ax.text(
-                time.iloc[0] if len(time) else 0,
-                value,
-                f"{title} ({value})",
-                va="bottom",
-                ha="left",
-                fontsize=9,
-                color=color,
-                backgroundcolor="white",
-                alpha=0.7,
-            )
+        _draw_constant_lines(ax, unit, constant_lines, time)
 
         for col in unit_cols:
-            raw_series = (
-                ctx.df[col] if col in ctx.df.columns else generated.get(col)
-            )
-            if raw_series is None:
-                continue
-
-            # Align mask with raw_series length
-            aligned_mask = mask[:len(raw_series)]
-
-            # Debugging
-            print(f"Column '{col}' raw_series length: {len(raw_series)}")
-            print(f"Aligned mask length: {len(aligned_mask)}")
-            print(f"Aligned mask true count: {aligned_mask.sum()}")
-
-            raw_series = raw_series[aligned_mask].iloc[::ds]
-
-            if raw_series.empty:
-                print(f"Column '{col}' resulted in an empty series after masking and downsampling.")
-                continue
-
-            opt = disp_opts[col]
-            c = color_for[col]
-
-            if opt in ("Raw", "Both"):
-                ax.plot(time, raw_series, label=f"{col} (Raw)", color=c,
-                        alpha=0.35 if opt == "Both" else 1)
-            if opt in ("Smoothed", "Both"):
-                sm = raw_series.rolling(window=10, center=True).mean()
-                ax.plot(time, sm, label=f"{col} (Smoothed)", color=c, linewidth=2)
-
-            plotted_any = True
+            if _plot_series_on_axis(ax, col, unit_cols, ctx, generated, mask, ds, time, disp_opts, color_for):
+                plotted_any = True
 
         ax.legend(loc="upper right" if idx else "upper left")
 
     if plotted_any:
-        ax0.set_xlabel("Time (s)")
-        ax0.set_title(plot_title)
         fig.tight_layout()
         canvas.draw()
 
