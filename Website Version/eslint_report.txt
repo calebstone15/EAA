@@ -1,0 +1,62 @@
+
+/app/Website Version/js/app.js
+  23:9   warning  'setTimeout' is not defined  no-undef
+  25:13  warning  'setTimeout' is not defined  no-undef
+
+/app/Website Version/js/cda-calculator.js
+   37:10  warning  'cdaLoadCSV' is defined but never used             no-unused-vars
+  117:10  warning  'cdaUpdateColumn' is defined but never used        no-unused-vars
+  131:10  warning  'openTimeSelectionPlot' is defined but never used  no-unused-vars
+  162:5   warning  'setTimeout' is not defined                        no-undef
+  292:42  warning  'elements' is defined but never used               no-unused-vars
+  355:10  warning  'resetTimeSelection' is defined but never used     no-unused-vars
+  370:10  warning  'confirmTimeSelection' is defined but never used   no-unused-vars
+  453:10  warning  'useAvgPressure' is defined but never used         no-unused-vars
+  482:10  warning  'setAmbientPressure' is defined but never used     no-unused-vars
+  486:10  warning  'selectPLowFromCSV' is defined but never used      no-unused-vars
+  500:10  warning  'applyPLowColumn' is defined but never used        no-unused-vars
+  530:10  warning  'calculateCdA' is defined but never used           no-unused-vars
+  586:10  warning  'copyCalculatedCdA' is defined but never used      no-unused-vars
+  595:10  warning  'copyCalculatedMdot' is defined but never used     no-unused-vars
+  604:10  warning  'setDensityPreset' is defined but never used       no-unused-vars
+  608:10  warning  'calculateSetPressure' is defined but never used   no-unused-vars
+
+/app/Website Version/js/hotfire-analyzer.js
+    59:10  warning  'loadCSV' is defined but never used                 no-unused-vars
+   177:10  warning  'confirmColumnSelection' is defined but never used  no-unused-vars
+   198:32  warning  'PromptDialog' is not defined                       no-undef
+   238:29  warning  'i' is defined but never used                       no-unused-vars
+   324:10  warning  'updateSliderDisplay' is defined but never used     no-unused-vars
+   336:10  warning  'updateExtraDataSlider' is defined but never used   no-unused-vars
+   381:10  warning  'toggleCustomSplice' is defined but never used      no-unused-vars
+   387:10  warning  'applySplice' is defined but never used             no-unused-vars
+   399:10  warning  'showInstructions' is defined but never used        no-unused-vars
+   403:10  warning  'closePlotModal' is defined but never used          no-unused-vars
+   418:71  warning  'config' is assigned a value but never used         no-unused-vars
+   463:28  warning  'setTimeout' is not defined                         no-undef
+   552:34  warning  'elements' is defined but never used                no-unused-vars
+   558:11  warning  'y' is assigned a value but never used              no-unused-vars
+   654:10  warning  'updateSmoothing' is defined but never used         no-unused-vars
+   686:10  warning  'savePlot' is defined but never used                no-unused-vars
+   706:5   warning  'setTimeout' is not defined                         no-undef
+   797:28  warning  'PromptDialog' is not defined                       no-undef
+   800:26  warning  'PromptDialog' is not defined                       no-undef
+   826:28  warning  'PromptDialog' is not defined                       no-undef
+   829:26  warning  'PromptDialog' is not defined                       no-undef
+   861:28  warning  'PromptDialog' is not defined                       no-undef
+   864:26  warning  'PromptDialog' is not defined                       no-undef
+   867:30  warning  'PromptDialog' is not defined                       no-undef
+   885:10  warning  'testData' is defined but never used                no-unused-vars
+   923:9   warning  'setTimeout' is not defined                         no-undef
+   976:16  warning  'generateAllPlots' is defined but never used        no-unused-vars
+   993:36  warning  'setTimeout' is not defined                         no-undef
+  1009:10  warning  'openCustomPlot' is defined but never used          no-unused-vars
+  1054:10  warning  'addConstantLine' is defined but never used         no-unused-vars
+  1078:10  warning  'removeConstantLine' is defined but never used      no-unused-vars
+  1106:10  warning  'generateCustomPlot' is defined but never used      no-unused-vars
+  1146:32  warning  'i' is defined but never used                       no-unused-vars
+  1326:10  warning  'openVenturiModal' is defined but never used        no-unused-vars
+  1366:10  warning  'setVenturiDensity' is defined but never used       no-unused-vars
+  1373:10  warning  'calculateVenturiMdot' is defined but never used    no-unused-vars
+
+✖ 54 problems (0 errors, 54 warnings)

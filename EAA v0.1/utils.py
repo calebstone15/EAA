@@ -6,6 +6,43 @@ import pandas as pd  # Import pandas for data manipulation
 import matplotlib.pyplot as plt  # Import matplotlib for plotting
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk  # Import for embedding matplotlib in tkinter
 
+def _infer_time_column(col_map, lower_cols):
+    """Helper to infer the time column."""
+    for key in ["time", "t"]:
+        # Check for exact match
+        if key in col_map:
+            return col_map[key]
+        # Check for partial match (e.g. "Time (s)"), but verify it's a plausible time column
+        for col in lower_cols:
+            if key == "time" and key in col:
+                return col_map[col]
+            # For "t", we need to be more careful to avoid matching "thrust" or "weight"
+            if key == "t" and col == "t (s)": # Example of more specific check
+                 return col_map[col]
+    return None
+
+def _infer_thrust_columns(columns):
+    """Helper to infer thrust columns."""
+    return [col for col in columns if "thrust" in col.lower()]
+
+def _infer_chamber_pressure_column(columns):
+    """Helper to infer chamber pressure column."""
+    for col in columns:
+        if "chamber" in col.lower() and "press" in col.lower():
+            return col
+    return None
+
+def _infer_tank_weight_columns(columns):
+    """Helper to infer tank weight columns. Returns (fuel_col, oxidizer_col)."""
+    fuel_col = None
+    oxidizer_col = None
+    for col in columns:
+        if "fuel" in col.lower() and "weight" in col.lower():
+            fuel_col = col
+        if ("ox" in col.lower() or "oxidizer" in col.lower()) and "weight" in col.lower():
+            oxidizer_col = col
+    return fuel_col, oxidizer_col
+
 def infer_columns(app):
     """Infer basic columns in the loaded CSV, prompt if missing."""
     ctx = app.ctx  # Get the application context
@@ -15,35 +52,10 @@ def infer_columns(app):
     col_map = dict(zip(lower_cols, columns))  # Map lowercase column names to original names
 
     # Initialize context variables for column names
-    ctx.time_col = None
-    ctx.thrust_cols = []
-    ctx.chamber_col = None
-    ctx.fuel_col = None
-    ctx.oxidizer_col = None
-
-    # Infer the time column
-    for key in ["time", "t"]:
-        if key in col_map:
-            ctx.time_col = col_map[key]
-            break
-
-    # Infer thrust columns
-    for col in columns:
-        if "thrust" in col.lower():
-            ctx.thrust_cols.append(col)
-
-    # Infer chamber pressure column
-    for col in columns:
-        if "chamber" in col.lower() and "press" in col.lower():
-            ctx.chamber_col = col
-            break
-
-    # Infer optional tank weight columns
-    for col in columns:
-        if "fuel" in col.lower() and "weight" in col.lower():
-            ctx.fuel_col = col
-        if ("ox" in col.lower() or "oxidizer" in col.lower()) and "weight" in col.lower():
-            ctx.oxidizer_col = col
+    ctx.time_col = _infer_time_column(col_map, lower_cols)
+    ctx.thrust_cols = _infer_thrust_columns(columns)
+    ctx.chamber_col = _infer_chamber_pressure_column(columns)
+    ctx.fuel_col, ctx.oxidizer_col = _infer_tank_weight_columns(columns)
 
     # If required columns are missing, prompt the user for manual selection
     if ctx.time_col is None or not ctx.thrust_cols:
