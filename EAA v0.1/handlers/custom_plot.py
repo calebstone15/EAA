@@ -198,17 +198,40 @@ def _prepare_data(app):
         ),
     }
 
-    # Debugging
-    for key, series in generated.items():
-        if series is not None:
-            print(f"Generated series '{key}': {series.describe()}")
-        else:
-            print(f"Generated series '{key}' is None.")
-
-    print(f"Mask length: {len(mask)}, DataFrame length: {len(ctx.df)}")
-    print(f"Mask true count: {mask.sum()}")
-
     return mask, ds, time, generated
+
+
+def _draw_constant_lines(ax, time, unit, constant_lines):
+    """Draw constant lines on the given axes."""
+    if not constant_lines or unit not in constant_lines:
+        return
+
+    for title, value, color in constant_lines.get(unit, []):
+        ax.axhline(value, linestyle="--", color=color, linewidth=1, alpha=0.8)
+        ax.text(
+            time.iloc[0] if len(time) else 0,
+            value,
+            f"{title} ({value})",
+            va="bottom",
+            ha="left",
+            fontsize=9,
+            color=color,
+            backgroundcolor="white",
+            alpha=0.7,
+        )
+
+
+def _plot_series(ax, time, col, raw_series, disp_opts, color_for):
+    """Plot a single data series."""
+    opt = disp_opts[col]
+    c = color_for[col]
+
+    if opt in ("Raw", "Both"):
+        ax.plot(time, raw_series, label=f"{col} (Raw)", color=c,
+                alpha=0.35 if opt == "Both" else 1)
+    if opt in ("Smoothed", "Both"):
+        sm = raw_series.rolling(window=10, center=True).mean()
+        ax.plot(time, sm, label=f"{col} (Smoothed)", color=c, linewidth=2)
 
 
 def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
@@ -232,20 +255,7 @@ def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
             ax.spines["right"].set_position(("axes", 1 + 0.1 * (idx - 1)))
         ax.set_ylabel(unit or "Value")
 
-        # Draw constant lines
-        for title, value, color in constant_lines.get(unit, []):
-            ax.axhline(value, linestyle="--", color=color, linewidth=1, alpha=0.8)
-            ax.text(
-                time.iloc[0] if len(time) else 0,
-                value,
-                f"{title} ({value})",
-                va="bottom",
-                ha="left",
-                fontsize=9,
-                color=color,
-                backgroundcolor="white",
-                alpha=0.7,
-            )
+        _draw_constant_lines(ax, time, unit, constant_lines)
 
         for col in unit_cols:
             raw_series = (
@@ -256,28 +266,12 @@ def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
 
             # Align mask with raw_series length
             aligned_mask = mask[:len(raw_series)]
-
-            # Debugging
-            print(f"Column '{col}' raw_series length: {len(raw_series)}")
-            print(f"Aligned mask length: {len(aligned_mask)}")
-            print(f"Aligned mask true count: {aligned_mask.sum()}")
-
             raw_series = raw_series[aligned_mask].iloc[::ds]
 
             if raw_series.empty:
-                print(f"Column '{col}' resulted in an empty series after masking and downsampling.")
                 continue
 
-            opt = disp_opts[col]
-            c = color_for[col]
-
-            if opt in ("Raw", "Both"):
-                ax.plot(time, raw_series, label=f"{col} (Raw)", color=c,
-                        alpha=0.35 if opt == "Both" else 1)
-            if opt in ("Smoothed", "Both"):
-                sm = raw_series.rolling(window=10, center=True).mean()
-                ax.plot(time, sm, label=f"{col} (Smoothed)", color=c, linewidth=2)
-
+            _plot_series(ax, time, col, raw_series, disp_opts, color_for)
             plotted_any = True
 
         ax.legend(loc="upper right" if idx else "upper left")
@@ -295,7 +289,7 @@ def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
 def run(app):
     try:
         _run_inner(app)
-    except Exception as e:
+    except Exception:
         # show traceback so you see what went wrong
         tb = traceback.format_exc()
         print(tb)
