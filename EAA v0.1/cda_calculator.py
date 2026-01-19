@@ -308,17 +308,26 @@ class CdACalculatorWindow(tk.Toplevel):
         """Auto-detect common columns"""
         for col in columns:
             col_lower = col.lower()
-            if "time" in col_lower or col_lower == "t":
-                self.time_combo.set(col)
-                self.time_col = col
-            elif "pressure" in col_lower or "press" in col_lower:
-                if not self.pressure_combo.get():
-                    self.pressure_combo.set(col)
-                    self.pressure_col = col
-            elif "weight" in col_lower or "mass" in col_lower:
-                if not self.weight_combo.get():
-                    self.weight_combo.set(col)
-                    self.weight_col = col
+            self._check_time_column(col, col_lower)
+            self._check_pressure_column(col, col_lower)
+            self._check_weight_column(col, col_lower)
+
+    def _check_time_column(self, col, col_lower):
+        if "time" in col_lower or col_lower == "t":
+            self.time_combo.set(col)
+            self.time_col = col
+
+    def _check_pressure_column(self, col, col_lower):
+        if "pressure" in col_lower or "press" in col_lower:
+            if not self.pressure_combo.get():
+                self.pressure_combo.set(col)
+                self.pressure_col = col
+
+    def _check_weight_column(self, col, col_lower):
+        if "weight" in col_lower or "mass" in col_lower:
+            if not self.weight_combo.get():
+                self.weight_combo.set(col)
+                self.weight_col = col
             
     def _open_plot_window(self):
         """Open a separate window for time selection with plot"""
@@ -794,9 +803,42 @@ class CdAPlotWindow(tk.Toplevel):
             messagebox.showerror("Plot Error", f"Failed to create plot: {e}")
             self._cleanup_and_close()
         
+    def _handle_first_click(self, x_click):
+        """Handle first click (start time selection)"""
+        self.start_time = x_click
+        self.start_label.config(text=f"{x_click:.3f} s")
+        self.end_time = None
+        self.end_label.config(text="--")
+        self.confirm_btn.config(state=tk.DISABLED)
+
+        self._remove_lines()
+        self.start_line = self.ax1.axvline(x=x_click, color='green', linestyle='--', linewidth=1.5)
+        if self.ax2:
+            self.start_line2 = self.ax2.axvline(x=x_click, color='green', linestyle='--', linewidth=1.5)
+
+    def _handle_second_click(self, x_click):
+        """Handle second click (end time selection)"""
+        self.end_time = x_click
+        if self.end_time < self.start_time:
+            self.start_time, self.end_time = self.end_time, self.start_time
+
+        self.start_label.config(text=f"{self.start_time:.3f} s")
+        self.end_label.config(text=f"{self.end_time:.3f} s")
+
+        if self.start_line:
+            self.start_line.set_xdata([self.start_time, self.start_time])
+        if self.start_line2:
+            self.start_line2.set_xdata([self.start_time, self.start_time])
+
+        self.end_line = self.ax1.axvline(x=self.end_time, color='red', linestyle='--', linewidth=1.5)
+        if self.ax2:
+            self.end_line2 = self.ax2.axvline(x=self.end_time, color='red', linestyle='--', linewidth=1.5)
+
+        self.confirm_btn.config(state=tk.NORMAL)
+        self.click_count = 0
+
     def _on_plot_click(self, event):
         """Handle click on plot to select time range"""
-        # Check if click is within axes
         if self.ax2 is not None:
             if event.inaxes not in [self.ax1, self.ax2]:
                 return
@@ -811,48 +853,10 @@ class CdAPlotWindow(tk.Toplevel):
         self.click_count += 1
         
         if self.click_count == 1:
-            # First click - set start time
-            self.start_time = x_click
-            self.start_label.config(text=f"{x_click:.3f} s")
-            self.end_time = None
-            self.end_label.config(text="--")
-            self.confirm_btn.config(state=tk.DISABLED)
-            
-            # Remove old lines
-            self._remove_lines()
-            
-            # Draw vertical line for start
-            self.start_line = self.ax1.axvline(x=x_click, color='green', linestyle='--', linewidth=1.5)
-            if self.ax2:
-                self.start_line2 = self.ax2.axvline(x=x_click, color='green', linestyle='--', linewidth=1.5)
-                
+            self._handle_first_click(x_click)
         elif self.click_count == 2:
-            # Second click - set end time
-            self.end_time = x_click
+            self._handle_second_click(x_click)
             
-            # Ensure start < end
-            if self.end_time < self.start_time:
-                self.start_time, self.end_time = self.end_time, self.start_time
-                
-            self.start_label.config(text=f"{self.start_time:.3f} s")
-            self.end_label.config(text=f"{self.end_time:.3f} s")
-            
-            # Update start line position if swapped
-            if self.start_line:
-                self.start_line.set_xdata([self.start_time, self.start_time])
-            if self.start_line2:
-                self.start_line2.set_xdata([self.start_time, self.start_time])
-            
-            # Draw vertical line for end
-            self.end_line = self.ax1.axvline(x=self.end_time, color='red', linestyle='--', linewidth=1.5)
-            if self.ax2:
-                self.end_line2 = self.ax2.axvline(x=self.end_time, color='red', linestyle='--', linewidth=1.5)
-            
-            # Enable confirm button
-            self.confirm_btn.config(state=tk.NORMAL)
-            self.click_count = 0
-            
-        # Efficient redraw - only draw what's needed
         self.canvas.draw_idle()
         
     def _remove_lines(self):
@@ -881,49 +885,41 @@ class CdAPlotWindow(tk.Toplevel):
         if self.canvas is not None:
             self.canvas.draw_idle()
         
+    def _get_slice_data(self):
+        """Get sliced data for calculation"""
+        if hasattr(self, 'time_data_numeric') and self.time_data_numeric is not None:
+            time_data = self.time_data_numeric
+        else:
+            return None, None
+
+        weight_data = pd.to_numeric(self.df[self.weight_col], errors='coerce').values
+        mask = (time_data >= self.start_time) & (time_data <= self.end_time)
+
+        if not np.any(mask) or np.sum(mask) < 2:
+            return None, None
+
+        t_slice = time_data[mask]
+        w_slice = weight_data[mask]
+
+        valid = ~(np.isnan(t_slice) | np.isnan(w_slice))
+        return t_slice[valid], w_slice[valid]
+
     def _calculate_mdot(self):
         """Calculate mass flow rate from weight slope using FULL data (not downsampled)"""
-        if self.start_time is None or self.end_time is None:
-            return None
-            
-        if not self.weight_col:
+        if self.start_time is None or self.end_time is None or not self.weight_col:
             return None
             
         try:
-            # Use the stored numeric time data
-            if hasattr(self, 'time_data_numeric') and self.time_data_numeric is not None:
-                time_data = self.time_data_numeric
-            else:
-                return None
-                
-            weight_data = pd.to_numeric(self.df[self.weight_col], errors='coerce').values
-            
-            mask = (time_data >= self.start_time) & (time_data <= self.end_time)
-            
-            if not np.any(mask) or np.sum(mask) < 2:
-                return None
-                
-            t_slice = time_data[mask]
-            w_slice = weight_data[mask]
-            
-            # Remove NaN values
-            valid = ~(np.isnan(t_slice) | np.isnan(w_slice))
-            t_slice = t_slice[valid]
-            w_slice = w_slice[valid]
-            
-            if len(t_slice) < 2:
+            t_slice, w_slice = self._get_slice_data()
+            if t_slice is None or len(t_slice) < 2:
                 return None
             
             # Calculate slope using linear regression
             slope, _ = np.polyfit(t_slice, w_slice, 1)
             
             # mdot = -slope (positive mass flow out of decreasing tank)
-            mdot_lbs = -slope
-            
             # Convert to kg/s
-            mdot_kg = mdot_lbs * self.LBS_TO_KG
-            
-            return mdot_kg
+            return -slope * self.LBS_TO_KG
             
         except Exception:
             return None
