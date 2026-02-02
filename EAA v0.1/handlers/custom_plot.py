@@ -198,17 +198,66 @@ def _prepare_data(app):
         ),
     }
 
-    # Debugging
-    for key, series in generated.items():
-        if series is not None:
-            print(f"Generated series '{key}': {series.describe()}")
-        else:
-            print(f"Generated series '{key}' is None.")
-
-    print(f"Mask length: {len(mask)}, DataFrame length: {len(ctx.df)}")
-    print(f"Mask true count: {mask.sum()}")
-
     return mask, ds, time, generated
+
+
+def _setup_axis(ax0, idx, unit):
+    """Helper to setup axis (primary or twin)."""
+    if idx == 0:
+        ax = ax0
+    else:
+        ax = ax0.twinx()
+        if idx > 1:
+             # Offset 3rd+ axis
+            ax.spines["right"].set_position(("axes", 1 + 0.1 * (idx - 1)))
+    ax.set_ylabel(unit or "Value")
+    return ax
+
+
+def _draw_constant_lines(ax, lines, time):
+    """Helper to draw constant lines."""
+    x_pos = time.iloc[0] if len(time) else 0
+    for title, value, color in lines:
+        ax.axhline(value, linestyle="--", color=color, linewidth=1, alpha=0.8)
+        ax.text(
+            x_pos,
+            value,
+            f"{title} ({value})",
+            va="bottom",
+            ha="left",
+            fontsize=9,
+            color=color,
+            backgroundcolor="white",
+            alpha=0.7,
+        )
+
+
+def _plot_group_series(ax, unit_cols, ctx, generated, mask, ds, time, disp_opts, color_for):
+    """Helper to plot series for a specific unit group."""
+    plotted = False
+    for col in unit_cols:
+        raw_series = (ctx.df[col] if col in ctx.df.columns else generated.get(col))
+        if raw_series is None:
+            continue
+
+        aligned_mask = mask[:len(raw_series)]
+        raw_series = raw_series[aligned_mask].iloc[::ds]
+
+        if raw_series.empty:
+            continue
+
+        opt = disp_opts[col]
+        c = color_for[col]
+
+        if opt in ("Raw", "Both"):
+            ax.plot(time, raw_series, label=f"{col} (Raw)", color=c,
+                    alpha=0.35 if opt == "Both" else 1)
+        if opt in ("Smoothed", "Both"):
+            sm = raw_series.rolling(window=10, center=True).mean()
+            ax.plot(time, sm, label=f"{col} (Smoothed)", color=c, linewidth=2)
+
+        plotted = True
+    return plotted
 
 
 def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
@@ -226,58 +275,14 @@ def _plot_data(plot_win, cols, unit_groups, constant_lines, plot_title,
     color_for = {c: palette[i % len(palette)] for i, c in enumerate(cols)}
 
     plotted_any = False
+
+    # Iterate over unit groups
     for idx, (unit, unit_cols) in enumerate(unit_groups.items()):
-        ax = ax0 if idx == 0 else ax0.twinx()
-        if idx > 0:
-            ax.spines["right"].set_position(("axes", 1 + 0.1 * (idx - 1)))
-        ax.set_ylabel(unit or "Value")
+        ax = _setup_axis(ax0, idx, unit)
 
-        # Draw constant lines
-        for title, value, color in constant_lines.get(unit, []):
-            ax.axhline(value, linestyle="--", color=color, linewidth=1, alpha=0.8)
-            ax.text(
-                time.iloc[0] if len(time) else 0,
-                value,
-                f"{title} ({value})",
-                va="bottom",
-                ha="left",
-                fontsize=9,
-                color=color,
-                backgroundcolor="white",
-                alpha=0.7,
-            )
+        _draw_constant_lines(ax, constant_lines.get(unit, []), time)
 
-        for col in unit_cols:
-            raw_series = (
-                ctx.df[col] if col in ctx.df.columns else generated.get(col)
-            )
-            if raw_series is None:
-                continue
-
-            # Align mask with raw_series length
-            aligned_mask = mask[:len(raw_series)]
-
-            # Debugging
-            print(f"Column '{col}' raw_series length: {len(raw_series)}")
-            print(f"Aligned mask length: {len(aligned_mask)}")
-            print(f"Aligned mask true count: {aligned_mask.sum()}")
-
-            raw_series = raw_series[aligned_mask].iloc[::ds]
-
-            if raw_series.empty:
-                print(f"Column '{col}' resulted in an empty series after masking and downsampling.")
-                continue
-
-            opt = disp_opts[col]
-            c = color_for[col]
-
-            if opt in ("Raw", "Both"):
-                ax.plot(time, raw_series, label=f"{col} (Raw)", color=c,
-                        alpha=0.35 if opt == "Both" else 1)
-            if opt in ("Smoothed", "Both"):
-                sm = raw_series.rolling(window=10, center=True).mean()
-                ax.plot(time, sm, label=f"{col} (Smoothed)", color=c, linewidth=2)
-
+        if _plot_group_series(ax, unit_cols, ctx, generated, mask, ds, time, disp_opts, color_for):
             plotted_any = True
 
         ax.legend(loc="upper right" if idx else "upper left")
